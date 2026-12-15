@@ -93,8 +93,44 @@
     return bal;
   }
 
+  // 差引残高の計算式と値を、繰越の次の行から全部つけ直す
+  function rebuild(ws) {
+    let bal = num(ws.getRow(OPEN_ROW).getCell(6).value);
+    const last = lastRow(ws);
+    for (let r = FIRST; r <= last; r++) {
+      const row = ws.getRow(r);
+      bal += num(row.getCell(4).value) - num(row.getCell(5).value);
+      row.getCell(6).value = { formula: "F" + (r - 1) + "+N(D" + r + ")-N(E" + r + ")", result: bal };
+      row.getCell(6).numFmt = NUM;
+    }
+    return bal;
+  }
+  // 画面で見ていた行と、いまのExcelの行が同じか（ほかの人が先に変えていないか）
+  function same(ws, row, expect) {
+    const r = ws.getRow(row);
+    return String(r.getCell(3).text || "") === expect.memo && num(r.getCell(4).value) === (expect.in || 0) && num(r.getCell(5).value) === (expect.out || 0);
+  }
+  function updateRow(wb, row, expect, e) {
+    const ws = sheetOf(wb);
+    if (!same(ws, row, expect)) throw { code: "changed" };
+    wb.calcProperties = Object.assign({}, wb.calcProperties, { fullCalcOnLoad: true });
+    const r = ws.getRow(row), [y, m, d] = e.date.split("-").map(Number);
+    r.getCell(1).value = new Date(Date.UTC(y, m - 1, d)); r.getCell(1).numFmt = "m/d";
+    r.getCell(3).value = e.memo || "";
+    r.getCell(4).value = e.in || null; r.getCell(4).numFmt = NUM;
+    r.getCell(5).value = e.out || null; r.getCell(5).numFmt = NUM;
+    return rebuild(ws);
+  }
+  function deleteRow(wb, row, expect) {
+    const ws = sheetOf(wb);
+    if (!same(ws, row, expect)) throw { code: "changed" };
+    wb.calcProperties = Object.assign({}, wb.calcProperties, { fullCalcOnLoad: true });
+    ws.spliceRows(row, 1);
+    return rebuild(ws);
+  }
+
   function setOpening(wb, amount) { sheetOf(wb).getRow(OPEN_ROW).getCell(6).value = amount; }
 
-  const api = { fileName, newBook, read, append, setOpening, SHEET };
+  const api = { fileName, newBook, read, append, setOpening, updateRow, deleteRow, SHEET };
   if (typeof module !== "undefined" && module.exports) module.exports = api; else root.CashBook = api;
 })(this);

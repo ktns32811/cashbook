@@ -59,6 +59,10 @@ td{border-bottom:1px solid var(--line);padding:6px;vertical-align:top}
 .r{text-align:right}
 .folders button{display:block;width:100%;text-align:left;min-height:46px;border:0;border-bottom:1px solid var(--line);background:none;padding:0 6px;cursor:pointer}
 .small{font-size:13px;color:var(--mute)}
+.rec{display:grid;grid-template-columns:1fr auto;gap:2px 10px;padding:10px 0;border-top:1px solid var(--line)}.rec:first-child{border-top:0}
+.rec .h{display:flex;gap:10px;align-items:baseline;flex-wrap:wrap}.rec .amt{font-weight:700}.rec .amt.in{color:var(--green)}.rec .amt.out{color:var(--red)}
+.rec .m{grid-column:1/2;font-size:15px}.rec .b{grid-column:2/3;grid-row:1/3;align-self:center}
+.fix{border:1px solid var(--line);background:var(--card);border-radius:8px;min-height:36px;padding:0 10px;cursor:pointer;font-size:13px}
 [hidden]{display:none!important}
 </style>
 </head>
@@ -105,7 +109,16 @@ td{border-bottom:1px solid var(--line);padding:6px;vertical-align:top}
   <div class="card">
     <h2>今月の記録（新しい順・最大50件）</h2>
     <div class="small" id="fileLabel"></div>
-    <table><thead><tr><th>日付</th><th>摘要</th><th class="r">入金</th><th class="r">出金</th><th class="r">残高</th></tr></thead><tbody id="rows"></tbody></table>
+    <div id="rows"></div>
+  </div>
+</section>
+<section class="wrap" id="editor" hidden>
+  <div class="card">
+    <h2>記録を直す</h2>
+    <p class="small" style="margin:0 0 6px">直した内容は、DropboxのExcelにそのまま反映されます。</p>
+    <div class="it" id="editBox"></div>
+    <div class="row"><button class="btn" id="editSave">この内容で直す</button><button class="btn ghost" id="editClose">閉じる</button></div>
+    <div class="row"><button class="btn ghost" id="editDel" style="color:var(--red);border-color:var(--red)">この行を削除する</button></div>
   </div>
 </section>
 <p class="wrap small" style="margin:20px auto 30px">話した内容は、このスマホとあなたのDropboxの間だけでやりとりされます。</p>
@@ -218,14 +231,22 @@ async function refresh() {
     const wb = await loadBook(ym);
     $("recent").hidden = false; $("fileLabel").textContent = "Dropbox：" + pathFor(ym);
     const tb = $("rows"); tb.textContent = "";
-    if (!wb) { $("bal").textContent = "¥" + yen(await openingFor(ym)); $("tin").textContent = "0"; $("tout").textContent = "0"; const tr = tb.insertRow(), td = tr.insertCell(); td.colSpan = 5; td.className = "small"; td.textContent = "今月のファイルはまだありません。最初の書き込みで作られます。"; return; }
+    if (!wb) { $("bal").textContent = "¥" + yen(await openingFor(ym)); $("tin").textContent = "0"; $("tout").textContent = "0"; const p = document.createElement("p"); p.className = "small"; p.textContent = "今月のファイルはまだありません。最初の書き込みで作られます。"; tb.appendChild(p); return; }
     const d = CashBook.read(wb);
     $("bal").textContent = "¥" + yen(d.balance);
     let ti = 0, to = 0; for (const r of d.rows) if (r.date === TODAY) { ti += r.in; to += r.out }
     $("tin").textContent = yen(ti); $("tout").textContent = yen(to);
+    if (!d.rows.length) { const p = document.createElement("p"); p.className = "small"; p.textContent = "今月の記録はまだありません。"; tb.appendChild(p) }
     for (const r of d.rows.slice(-50).reverse()) {
-      const tr = tb.insertRow();
-      [[r.date.slice(5).replace("-", "/"), ""], [r.memo, ""], [r.in ? yen(r.in) : "", "r num"], [r.out ? yen(r.out) : "", "r num"], [yen(r.bal), "r num"]].forEach(([v, c]) => { const td = tr.insertCell(); td.textContent = v; if (c) td.className = c });
+      const el = document.createElement("div"); el.className = "rec";
+      const h = document.createElement("div"); h.className = "h";
+      const dt = document.createElement("span"); dt.className = "small num"; dt.textContent = r.date ? r.date.slice(5).replace("-", "/") : "";
+      const a = document.createElement("span"); a.className = "amt num " + (r.in ? "in" : "out"); a.textContent = (r.in ? "入金 " : "出金 ") + yen(r.in || r.out) + "円";
+      const bl = document.createElement("span"); bl.className = "small num"; bl.textContent = "残高 " + yen(r.bal);
+      h.append(dt, a, bl);
+      const m = document.createElement("div"); m.className = "m"; m.textContent = r.memo;
+      const bw = document.createElement("div"); bw.className = "b"; const b = document.createElement("button"); b.className = "fix"; b.textContent = "直す"; b.onclick = () => openEditor(r, ym); bw.appendChild(b);
+      el.append(h, bw, m); tb.appendChild(el);
     }
   } catch (e) { handleErr(e, "Excelを読み込めませんでした。") }
 }
@@ -265,6 +286,54 @@ $("connectBtn").onclick = login;
 $("logoutBtn").onclick = () => { ["refresh", "access", "exp", "folder", "rootns", "rootchecked"].forEach(k => LS.set(k, null)); $("setup").hidden = true; $("recent").hidden = true; showSetup() };
 $("closeSetup").onclick = () => { $("setup").hidden = true };
 $("gearBtn").onclick = showSetup;
+
+/* ---------- 記録を直す・消す ---------- */
+let editing = null, delArmed = false;
+function openEditor(r, ym) {
+  editing = { ym, orig: { row: r.row, memo: r.memo, in: r.in, out: r.out }, date: r.date || TODAY, memo: r.memo, dir: r.in ? "in" : "out", amount: r.in || r.out };
+  delArmed = false; $("editDel").textContent = "この行を削除する";
+  drawEditor(); $("editor").hidden = false; $("editor").scrollIntoView({ behavior: "smooth" });
+}
+function drawEditor() {
+  const e = editing, box = $("editBox"); box.textContent = "";
+  const [y, m] = e.ym.split("-").map(Number), lastDay = new Date(y, m, 0).getDate();
+  const date = document.createElement("input"); date.type = "date"; date.value = e.date; date.min = e.ym + "-01"; date.max = e.ym + "-" + pad(lastDay); date.onchange = () => e.date = date.value;
+  const seg = document.createElement("div"); seg.className = "seg";
+  for (const [k, label] of [["in", "入金"], ["out", "出金"]]) { const b = document.createElement("button"); b.textContent = label; if (e.dir === k) b.className = k; b.onclick = () => { e.dir = k; drawEditor() }; seg.appendChild(b) }
+  const amt = document.createElement("input"); amt.type = "number"; amt.inputMode = "numeric"; amt.value = e.amount; amt.onchange = () => e.amount = Math.round(Number(amt.value) || 0);
+  const sp = document.createElement("span");
+  const memo = document.createElement("input"); memo.className = "memo"; memo.value = e.memo; memo.onchange = () => e.memo = memo.value;
+  box.append(date, seg, amt, sp, memo);
+}
+async function changeMonth(ym, fn) {
+  const p = pathFor(ym), rev = await revOf(p);
+  if (!rev) throw { code: "changed" };
+  const wb = await loadBook(ym); fn(wb);
+  await upload(p, await wb.xlsx.writeBuffer(), rev);
+}
+function editErr(e) {
+  if (e && (e.code === "changed" || e.code === "conflict")) { msg("Excelがほかで更新されていたので、最新の内容を読み込み直しました。もう一度直してください。", "err"); $("editor").hidden = true; refresh(); return }
+  handleErr(e, "直せませんでした。");
+}
+$("editClose").onclick = () => { $("editor").hidden = true; editing = null };
+$("editSave").onclick = async () => {
+  const e = editing; if (!e) return;
+  if (!e.date || e.date.slice(0, 7) !== e.ym) { msg("日付は同じ月の中で選んでください。", "err"); return }
+  $("editSave").disabled = true; msg("Excelを直しています…");
+  try {
+    await changeMonth(e.ym, wb => CashBook.updateRow(wb, e.orig.row, e.orig, { date: e.date, memo: e.memo, in: e.dir === "in" ? e.amount : 0, out: e.dir === "out" ? e.amount : 0 }));
+    $("editor").hidden = true; editing = null; msg("直しました。", "ok"); refresh();
+  } catch (err) { editErr(err) } finally { $("editSave").disabled = false }
+};
+$("editDel").onclick = async () => {
+  const e = editing; if (!e) return;
+  if (!delArmed) { delArmed = true; $("editDel").textContent = "本当に削除する（もう一度押す）"; return }
+  $("editDel").disabled = true; msg("行を削除しています…");
+  try {
+    await changeMonth(e.ym, wb => CashBook.deleteRow(wb, e.orig.row, e.orig));
+    $("editor").hidden = true; editing = null; msg("削除しました。", "ok"); refresh();
+  } catch (err) { editErr(err) } finally { $("editDel").disabled = false }
+};
 
 /* ---------- 音声 ---------- */
 const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
