@@ -32,6 +32,9 @@ button,input,textarea{font:inherit;color:inherit}
 @keyframes p{0%{box-shadow:0 0 0 0 rgba(208,52,44,.45)}70%{box-shadow:0 0 0 22px rgba(208,52,44,0)}100%{box-shadow:0 0 0 0 rgba(208,52,44,0)}}
 @media(prefers-reduced-motion:reduce){#micBtn.on{animation:none}}
 .state{font-weight:700;margin-top:8px;font-size:17px}
+.guide{text-align:left;background:var(--card);border:1px solid var(--line);border-radius:14px;padding:12px 14px;margin-top:12px;font-size:15px}
+.guide ol{margin:6px 0 8px;padding-left:1.4em}.guide li{margin:2px 0}
+.guide .ex{background:var(--soft);border-radius:10px;padding:8px 10px;margin-bottom:6px;font-size:14px}
 .hint{color:var(--mute);font-size:14px;margin:4px 0 0}
 textarea{width:100%;min-height:110px;margin-top:12px;padding:12px;border:1px solid var(--line);border-radius:14px;background:var(--card);font-size:16px}
 .row{display:flex;gap:8px;flex-wrap:wrap;margin-top:10px}
@@ -76,7 +79,13 @@ td{border-bottom:1px solid var(--line);padding:6px;vertical-align:top}
 <section class="wrap mic">
   <button id="micBtn" aria-label="話しはじめる"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/></svg></button>
   <div class="state" id="state">ボタンを押して話してください</div>
-  <p class="hint" id="hint">例：「ランチの売上が4万2800円。ハローデイで野菜を1万2380円買った。」</p>
+  <div class="guide">
+    <b>話すときは、この4つを入れてください</b>
+    <ol><li>日付（今日のことなら言わなくて大丈夫）</li><li>入ったお金か、出たお金か</li><li>金額</li><li>どこで何を買ったか／誰からお金が入ったか</li></ol>
+    <div class="ex">例：「12月14日、ハローデイで野菜を1万2380円買った」<br>「田中様から工事代金を5万円受け取った」<br>「ランチの売上が4万2800円入った」</div>
+    <div class="small">1件ずつ「。」で区切るように、少し間をあけて話すと読み取りやすくなります。</div>
+  </div>
+  <p class="hint" id="hint"></p>
   <textarea id="said" placeholder="話した内容がここに出ます。手で直しても大丈夫です。"></textarea>
   <div class="row"><button class="btn" id="readBtn">読み取る</button><button class="btn ghost" id="clearBtn">消す</button></div>
   <div class="msg" id="msg"></div>
