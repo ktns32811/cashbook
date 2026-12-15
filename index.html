@@ -6,19 +6,18 @@
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="現金出納帳">
-<meta name="theme-color" content="#1F3864">
+<meta name="theme-color" content="#F2A766">
 <link rel="manifest" href="manifest.json">
 <link rel="apple-touch-icon" href="icon-192.png">
 <title>話す現金出納帳</title>
 <style>
-:root{--navy:#1F3864;--bg:#fff;--ink:#141a26;--soft:#eef2f8;--line:#d5dbe6;--mute:#5b6576;--red:#d0342c;--green:#1d7a46}
-@media(prefers-color-scheme:dark){:root{--bg:#0d1424;--ink:#e9edf5;--soft:#1a2540;--line:#2b3a5c;--mute:#9aa6bd}}
+:root{--navy:#D9734E;--accent:#E8895A;--bg:#FFF8EF;--ink:#4A3A2E;--soft:#FFF1E0;--line:#EBD8C3;--mute:#8A7766;--red:#C9443A;--green:#4E9A5B;--card:#FFFFFF}
 *{box-sizing:border-box;min-width:0}
 body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.6 "Hiragino Sans","Yu Gothic","Meiryo",sans-serif;padding-bottom:env(safe-area-inset-bottom)}
 button,input,textarea{font:inherit;color:inherit}
 .wrap{max-width:640px;margin:0 auto;padding:0 16px}
 .num{font-variant-numeric:tabular-nums;white-space:nowrap}
-.top{background:var(--navy);color:#fff;padding:calc(14px + env(safe-area-inset-top)) 0 60px}
+.top{background:linear-gradient(160deg,#F2A766,#DE7B52);color:#fff;padding:calc(14px + env(safe-area-inset-top)) 0 60px}
 .top .t{display:flex;justify-content:space-between;align-items:center;font-size:14px;opacity:.85}
 .top .gear{background:none;border:0;color:#fff;font-size:14px;text-decoration:underline;cursor:pointer;min-height:40px}
 .bal{margin-top:8px;font-size:13px;opacity:.85}
@@ -27,21 +26,21 @@ button,input,textarea{font:inherit;color:inherit}
 .sum div{background:rgba(255,255,255,.12);border-radius:10px;padding:6px 10px;font-size:12px}
 .sum b{display:block;font-size:17px}
 .mic{margin-top:-46px;text-align:center}
-#micBtn{width:128px;height:128px;border-radius:50%;border:6px solid var(--bg);background:var(--navy);color:#fff;display:inline-grid;place-items:center;cursor:pointer;box-shadow:0 10px 24px rgba(15,30,60,.3)}
+#micBtn{width:128px;height:128px;border-radius:50%;border:6px solid var(--bg);background:var(--navy);color:#fff;display:inline-grid;place-items:center;cursor:pointer;box-shadow:0 10px 24px rgba(160,80,40,.28)}
 #micBtn svg{width:46px;height:46px}
 #micBtn.on{background:var(--red);animation:p 1.4s infinite}
 @keyframes p{0%{box-shadow:0 0 0 0 rgba(208,52,44,.45)}70%{box-shadow:0 0 0 22px rgba(208,52,44,0)}100%{box-shadow:0 0 0 0 rgba(208,52,44,0)}}
 @media(prefers-reduced-motion:reduce){#micBtn.on{animation:none}}
 .state{font-weight:700;margin-top:8px;font-size:17px}
 .hint{color:var(--mute);font-size:14px;margin:4px 0 0}
-textarea{width:100%;min-height:110px;margin-top:12px;padding:12px;border:1px solid var(--line);border-radius:12px;background:var(--soft);font-size:16px}
+textarea{width:100%;min-height:110px;margin-top:12px;padding:12px;border:1px solid var(--line);border-radius:14px;background:var(--card);font-size:16px}
 .row{display:flex;gap:8px;flex-wrap:wrap;margin-top:10px}
 .btn{min-height:46px;padding:0 18px;border-radius:10px;border:1px solid var(--navy);background:var(--navy);color:#fff;font-weight:700;cursor:pointer}
 .btn.ghost{background:transparent;color:var(--ink);border-color:var(--line)}
 .btn:disabled{opacity:.45}
 .msg{margin-top:10px;font-size:14px;min-height:1.4em;color:var(--mute)}
 .msg.err{color:var(--red)}.msg.ok{color:var(--green);font-weight:700}
-.card{border:1px solid var(--line);border-radius:14px;padding:14px;margin-top:16px}
+.card{border:1px solid var(--line);border-radius:16px;padding:14px;margin-top:16px;background:var(--card)}
 .card h2{font-size:17px;margin:0 0 6px}
 .it{border-top:1px solid var(--line);padding:10px 0;display:grid;grid-template-columns:1fr auto;gap:6px 8px}
 .it:first-of-type{border-top:0}
@@ -55,7 +54,7 @@ textarea{width:100%;min-height:110px;margin-top:12px;padding:12px;border:1px sol
 .need{grid-column:1/-1;color:var(--red);font-size:13px}
 .open{background:var(--soft);border-radius:10px;padding:10px;font-size:15px;margin-bottom:6px}
 table{width:100%;border-collapse:collapse;font-size:14px;margin-top:6px}
-th{background:var(--navy);color:#fff;text-align:left;padding:6px;font-weight:700}
+th{background:var(--soft);color:var(--ink);text-align:left;padding:6px;font-weight:700}
 td{border-bottom:1px solid var(--line);padding:6px;vertical-align:top}
 .r{text-align:right}
 .folders button{display:block;width:100%;text-align:left;min-height:46px;border:0;border-bottom:1px solid var(--line);background:none;padding:0 6px;cursor:pointer}
@@ -104,7 +103,7 @@ td{border-bottom:1px solid var(--line);padding:6px;vertical-align:top}
 
 <section class="wrap" id="recent" hidden>
   <div class="card">
-    <h2>今月の記録（新しい順・最大10件）</h2>
+    <h2>今月の記録（新しい順・最大50件）</h2>
     <div class="small" id="fileLabel"></div>
     <table><thead><tr><th>日付</th><th>摘要</th><th class="r">入金</th><th class="r">出金</th><th class="r">残高</th></tr></thead><tbody id="rows"></tbody></table>
   </div>
@@ -224,7 +223,7 @@ async function refresh() {
     $("bal").textContent = "¥" + yen(d.balance);
     let ti = 0, to = 0; for (const r of d.rows) if (r.date === TODAY) { ti += r.in; to += r.out }
     $("tin").textContent = yen(ti); $("tout").textContent = yen(to);
-    for (const r of d.rows.slice(-10).reverse()) {
+    for (const r of d.rows.slice(-50).reverse()) {
       const tr = tb.insertRow();
       [[r.date.slice(5).replace("-", "/"), ""], [r.memo, ""], [r.in ? yen(r.in) : "", "r num"], [r.out ? yen(r.out) : "", "r num"], [yen(r.bal), "r num"]].forEach(([v, c]) => { const td = tr.insertCell(); td.textContent = v; if (c) td.className = c });
     }
