@@ -1,0 +1,339 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="現金出納帳">
+<meta name="theme-color" content="#1F3864">
+<link rel="manifest" href="manifest.json">
+<link rel="apple-touch-icon" href="icon-192.png">
+<title>話す現金出納帳</title>
+<style>
+:root{--navy:#1F3864;--bg:#fff;--ink:#141a26;--soft:#eef2f8;--line:#d5dbe6;--mute:#5b6576;--red:#d0342c;--green:#1d7a46}
+@media(prefers-color-scheme:dark){:root{--bg:#0d1424;--ink:#e9edf5;--soft:#1a2540;--line:#2b3a5c;--mute:#9aa6bd}}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.6 "Hiragino Sans","Yu Gothic","Meiryo",sans-serif;padding-bottom:env(safe-area-inset-bottom)}
+button,input,textarea{font:inherit;color:inherit}
+.wrap{max-width:640px;margin:0 auto;padding:0 16px}
+.num{font-variant-numeric:tabular-nums;white-space:nowrap}
+.top{background:var(--navy);color:#fff;padding:calc(14px + env(safe-area-inset-top)) 0 60px}
+.top .t{display:flex;justify-content:space-between;align-items:center;font-size:14px;opacity:.85}
+.top .gear{background:none;border:0;color:#fff;font-size:14px;text-decoration:underline;cursor:pointer;min-height:40px}
+.bal{margin-top:8px;font-size:13px;opacity:.85}
+.bal b{display:block;font-size:clamp(38px,11vw,52px);line-height:1.1;font-weight:800}
+.sum{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:12px}
+.sum div{background:rgba(255,255,255,.12);border-radius:10px;padding:6px 10px;font-size:12px}
+.sum b{display:block;font-size:17px}
+.mic{margin-top:-46px;text-align:center}
+#micBtn{width:128px;height:128px;border-radius:50%;border:6px solid var(--bg);background:var(--navy);color:#fff;display:inline-grid;place-items:center;cursor:pointer;box-shadow:0 10px 24px rgba(15,30,60,.3)}
+#micBtn svg{width:46px;height:46px}
+#micBtn.on{background:var(--red);animation:p 1.4s infinite}
+@keyframes p{0%{box-shadow:0 0 0 0 rgba(208,52,44,.45)}70%{box-shadow:0 0 0 22px rgba(208,52,44,0)}100%{box-shadow:0 0 0 0 rgba(208,52,44,0)}}
+@media(prefers-reduced-motion:reduce){#micBtn.on{animation:none}}
+.state{font-weight:700;margin-top:8px;font-size:17px}
+.hint{color:var(--mute);font-size:14px;margin:4px 0 0}
+textarea{width:100%;min-height:110px;margin-top:12px;padding:12px;border:1px solid var(--line);border-radius:12px;background:var(--soft);font-size:16px}
+.row{display:flex;gap:8px;flex-wrap:wrap;margin-top:10px}
+.btn{min-height:46px;padding:0 18px;border-radius:10px;border:1px solid var(--navy);background:var(--navy);color:#fff;font-weight:700;cursor:pointer}
+.btn.ghost{background:transparent;color:var(--ink);border-color:var(--line)}
+.btn:disabled{opacity:.45}
+.msg{margin-top:10px;font-size:14px;min-height:1.4em;color:var(--mute)}
+.msg.err{color:var(--red)}.msg.ok{color:var(--green);font-weight:700}
+.card{border:1px solid var(--line);border-radius:14px;padding:14px;margin-top:16px}
+.card h2{font-size:17px;margin:0 0 6px}
+.it{border-top:1px solid var(--line);padding:10px 0;display:grid;grid-template-columns:1fr auto;gap:6px 8px}
+.it:first-of-type{border-top:0}
+.it input{min-height:42px;border:1px solid var(--line);border-radius:8px;background:var(--soft);padding:4px 8px;font-size:16px;width:100%}
+.it .memo{grid-column:1/-1}
+.seg{display:flex;border:1px solid var(--line);border-radius:8px;overflow:hidden}
+.seg button{flex:1;min-height:42px;border:0;background:transparent;padding:0 12px;cursor:pointer}
+.seg button.in{background:var(--green);color:#fff;font-weight:700}
+.seg button.out{background:var(--red);color:#fff;font-weight:700}
+.x{border:0;background:none;color:var(--mute);font-size:14px;cursor:pointer;min-height:42px}
+.need{grid-column:1/-1;color:var(--red);font-size:13px}
+.open{background:var(--soft);border-radius:10px;padding:10px;font-size:15px;margin-bottom:6px}
+table{width:100%;border-collapse:collapse;font-size:14px;margin-top:6px}
+th{background:var(--navy);color:#fff;text-align:left;padding:6px;font-weight:700}
+td{border-bottom:1px solid var(--line);padding:6px;vertical-align:top}
+.r{text-align:right}
+.folders button{display:block;width:100%;text-align:left;min-height:46px;border:0;border-bottom:1px solid var(--line);background:none;padding:0 6px;cursor:pointer}
+.small{font-size:13px;color:var(--mute)}
+[hidden]{display:none!important}
+</style>
+</head>
+<body>
+<header class="top"><div class="wrap">
+  <div class="t"><span id="today"></span><button class="gear" id="gearBtn">設定</button></div>
+  <div class="bal">今月の手元現金<b class="num" id="bal">—</b></div>
+  <div class="sum"><div>今日の入金<b class="num" id="tin">—</b></div><div>今日の出金<b class="num" id="tout">—</b></div></div>
+</div></header>
+
+<section class="wrap mic">
+  <button id="micBtn" aria-label="話しはじめる"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/></svg></button>
+  <div class="state" id="state">ボタンを押して話してください</div>
+  <p class="hint" id="hint">例：「ランチの売上が4万2800円。ハローデイで野菜を1万2380円買った。」</p>
+  <textarea id="said" placeholder="話した内容がここに出ます。手で直しても大丈夫です。"></textarea>
+  <div class="row"><button class="btn" id="readBtn">読み取る</button><button class="btn ghost" id="clearBtn">消す</button></div>
+  <div class="msg" id="msg"></div>
+</section>
+
+<section class="wrap" id="confirm" hidden>
+  <div class="card">
+    <h2>この内容でExcelに書き込みますか</h2>
+    <p class="small" style="margin:0 0 6px">入金・出金と金額を確かめてください。摘要は話した言葉のままです。</p>
+    <div id="openBox"></div><div id="items"></div>
+    <div class="row"><button class="btn" id="saveBtn">Excelに書き込む</button><button class="btn ghost" id="cancelBtn">やめる</button></div>
+  </div>
+</section>
+
+<section class="wrap" id="setup" hidden>
+  <div class="card">
+    <h2 id="setupTitle">はじめに</h2>
+    <p class="small" id="setupText"></p>
+    <div class="row" id="connectRow"><button class="btn" id="connectBtn">Dropboxにつなぐ</button></div>
+    <div id="folderBox" hidden>
+      <div class="small" id="curPath"></div>
+      <div class="folders" id="folders"></div>
+      <div class="row"><button class="btn" id="pickBtn">このフォルダに保存する</button><button class="btn ghost" id="upBtn">上のフォルダへ</button></div>
+    </div>
+    <div class="row" id="logoutRow" hidden><button class="btn ghost" id="logoutBtn">Dropboxとの接続を切る</button><button class="btn ghost" id="closeSetup">閉じる</button></div>
+  </div>
+</section>
+
+<section class="wrap" id="recent" hidden>
+  <div class="card">
+    <h2>今月の記録（新しい順・最大10件）</h2>
+    <div class="small" id="fileLabel"></div>
+    <table><thead><tr><th>日付</th><th>摘要</th><th class="r">入金</th><th class="r">出金</th><th class="r">残高</th></tr></thead><tbody id="rows"></tbody></table>
+  </div>
+</section>
+<p class="wrap small" style="margin:20px auto 30px">話した内容は、このスマホとあなたのDropboxの間だけでやりとりされます。</p>
+
+<script src="config.js"></script>
+<script src="parse.js"></script>
+<script src="book.js"></script>
+<script src="exceljs.min.js"></script>
+<script>
+{
+const CFG = window.CASHBOOK_CONFIG || {};
+const $ = id => document.getElementById(id);
+const yen = n => (n || 0).toLocaleString("ja-JP");
+const pad = n => String(n).padStart(2, "0");
+const now = new Date();
+const TODAY = `${now.getFullYear()}-${pad(now.getMonth() + 1)}-${pad(now.getDate())}`;
+const REDIRECT = location.origin + location.pathname;
+let draft = [], opening = null;
+const LS = { get(k) { try { return localStorage.getItem("cb_" + k) } catch (e) { return null } }, set(k, v) { try { v == null ? localStorage.removeItem("cb_" + k) : localStorage.setItem("cb_" + k, v) } catch (e) {} } };
+
+$("today").textContent = `${now.getMonth() + 1}月${now.getDate()}日（${"日月火水木金土"[now.getDay()]}）`;
+function msg(t, cls) { const m = $("msg"); m.textContent = t || ""; m.className = "msg" + (cls ? " " + cls : ""); }
+
+/* ---------- Dropbox（PKCE。App secretは使わない） ---------- */
+const b64url = buf => btoa(String.fromCharCode(...new Uint8Array(buf))).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
+async function login() {
+  if (!CFG.dropboxAppKey) { msg("Dropboxの連携キーがまだ設定されていません。事務所にお問い合わせください。", "err"); return; }
+  const v = b64url(crypto.getRandomValues(new Uint8Array(48)));
+  const ch = b64url(await crypto.subtle.digest("SHA-256", new TextEncoder().encode(v)));
+  LS.set("verifier", v);
+  const q = new URLSearchParams({ client_id: CFG.dropboxAppKey, response_type: "code", code_challenge: ch, code_challenge_method: "S256", token_access_type: "offline", redirect_uri: REDIRECT });
+  location.href = "https://www.dropbox.com/oauth2/authorize?" + q;
+}
+async function tokenCall(params) {
+  const r = await fetch("https://api.dropboxapi.com/oauth2/token", { method: "POST", body: new URLSearchParams(params) });
+  if (!r.ok) throw new Error("token " + r.status);
+  return r.json();
+}
+async function finishLogin(code) {
+  const j = await tokenCall({ code, grant_type: "authorization_code", code_verifier: LS.get("verifier"), client_id: CFG.dropboxAppKey, redirect_uri: REDIRECT });
+  LS.set("refresh", j.refresh_token); LS.set("access", j.access_token); LS.set("exp", String(Date.now() + (j.expires_in - 60) * 1000)); LS.set("verifier", null);
+}
+async function access() {
+  if (LS.get("access") && Number(LS.get("exp")) > Date.now()) return LS.get("access");
+  const rt = LS.get("refresh"); if (!rt) throw { code: "nologin" };
+  const j = await tokenCall({ grant_type: "refresh_token", refresh_token: rt, client_id: CFG.dropboxAppKey });
+  LS.set("access", j.access_token); LS.set("exp", String(Date.now() + (j.expires_in - 60) * 1000));
+  return j.access_token;
+}
+const argHeader = o => JSON.stringify(o).replace(/[\u007f-￿]/g, c => "\\u" + c.charCodeAt(0).toString(16).padStart(4, "0"));
+async function rpc(path, body) {
+  const r = await fetch("https://api.dropboxapi.com/2/" + path, { method: "POST", headers: { Authorization: "Bearer " + await access(), "Content-Type": "application/json" }, body: JSON.stringify(body) });
+  if (r.status === 409) { const e = await r.json(); throw { code: "api", summary: e.error_summary || "" }; }
+  if (!r.ok) throw { code: "http", status: r.status };
+  return r.json();
+}
+async function download(path) {
+  const r = await fetch("https://content.dropboxapi.com/2/files/download", { method: "POST", headers: { Authorization: "Bearer " + await access(), "Dropbox-API-Arg": argHeader({ path }) } });
+  if (r.status === 409) { const e = await r.json(); if (/not_found/.test(e.error_summary || "")) return null; throw { code: "api", summary: e.error_summary }; }
+  if (!r.ok) throw { code: "http", status: r.status };
+  return r.arrayBuffer();
+}
+async function upload(path, buf, rev) {
+  const mode = rev ? { ".tag": "update", update: rev } : { ".tag": "add" };
+  const r = await fetch("https://content.dropboxapi.com/2/files/upload", { method: "POST", headers: { Authorization: "Bearer " + await access(), "Content-Type": "application/octet-stream", "Dropbox-API-Arg": argHeader({ path, mode, autorename: false, mute: true }) }, body: buf });
+  if (r.status === 409) { const e = await r.json(); throw { code: /conflict/.test(e.error_summary || "") ? "conflict" : "api", summary: e.error_summary }; }
+  if (!r.ok) throw { code: "http", status: r.status };
+  return r.json();
+}
+async function revOf(path) { try { return (await rpc("files/get_metadata", { path })).rev } catch (e) { if (e.summary && /not_found/.test(e.summary)) return null; throw e } }
+
+/* ---------- 出納帳ファイル ---------- */
+const folder = () => LS.get("folder") || "";
+const pathFor = ym => folder() + "/" + CashBook.fileName(ym);
+function prevYm(ym) { let [y, m] = ym.split("-").map(Number); m--; if (!m) { m = 12; y--; } return y + "-" + pad(m); }
+async function loadBook(ym) {
+  const buf = await download(pathFor(ym));
+  if (!buf) return null;
+  const wb = new ExcelJS.Workbook(); await wb.xlsx.load(buf); return wb;
+}
+async function openingFor(ym) {
+  try { const wb = await loadBook(prevYm(ym)); return wb ? CashBook.read(wb).balance : 0 } catch (e) { return 0 }
+}
+async function writeMonth(ym, entries, openAmt) {
+  for (let attempt = 0; attempt < 2; attempt++) {
+    const p = pathFor(ym), rev = await revOf(p);
+    let wb = rev ? await loadBook(ym) : null;
+    if (!wb) wb = CashBook.newBook(ExcelJS, ym, openAmt != null ? openAmt : await openingFor(ym));
+    else if (openAmt != null && !CashBook.read(wb).rows.length) CashBook.setOpening(wb, openAmt);
+    CashBook.append(wb, entries);
+    const buf = await wb.xlsx.writeBuffer();
+    try { await upload(p, buf, rev); return; }
+    catch (e) { if (e.code !== "conflict" || attempt) throw e; }
+  }
+}
+
+/* ---------- 画面 ---------- */
+async function refresh() {
+  if (!LS.get("refresh") || !folder()) return;
+  const ym = TODAY.slice(0, 7);
+  try {
+    const wb = await loadBook(ym);
+    $("recent").hidden = false; $("fileLabel").textContent = "Dropbox：" + pathFor(ym);
+    const tb = $("rows"); tb.textContent = "";
+    if (!wb) { $("bal").textContent = "¥" + yen(await openingFor(ym)); $("tin").textContent = "0"; $("tout").textContent = "0"; const tr = tb.insertRow(), td = tr.insertCell(); td.colSpan = 5; td.className = "small"; td.textContent = "今月のファイルはまだありません。最初の書き込みで作られます。"; return; }
+    const d = CashBook.read(wb);
+    $("bal").textContent = "¥" + yen(d.balance);
+    let ti = 0, to = 0; for (const r of d.rows) if (r.date === TODAY) { ti += r.in; to += r.out }
+    $("tin").textContent = yen(ti); $("tout").textContent = yen(to);
+    for (const r of d.rows.slice(-10).reverse()) {
+      const tr = tb.insertRow();
+      [[r.date.slice(5).replace("-", "/"), ""], [r.memo, ""], [r.in ? yen(r.in) : "", "r num"], [r.out ? yen(r.out) : "", "r num"], [yen(r.bal), "r num"]].forEach(([v, c]) => { const td = tr.insertCell(); td.textContent = v; if (c) td.className = c });
+    }
+  } catch (e) { handleErr(e, "Excelを読み込めませんでした。") }
+}
+function handleErr(e, fallback) {
+  if (e && e.code === "nologin") { showSetup(); return }
+  if (e && e.code === "http" && e.status === 401) { LS.set("access", null); LS.set("refresh", null); showSetup(); msg("Dropboxにもう一度つないでください。", "err"); return }
+  msg(fallback + (e && e.summary ? "（" + e.summary + "）" : ""), "err");
+}
+
+/* 設定・フォルダ選び */
+let browsing = "";
+function showSetup() {
+  $("setup").hidden = false;
+  const logged = !!LS.get("refresh");
+  $("connectRow").hidden = logged; $("logoutRow").hidden = !logged; $("folderBox").hidden = !logged;
+  $("setupTitle").textContent = logged ? "保存するフォルダ" : "はじめに";
+  $("setupText").textContent = logged ? "現金出納帳のExcelを置くフォルダ（事務所との共有フォルダ）を選んでください。今の設定：" + (folder() || "未設定") : "最初に一度だけ、Dropboxにつないでください。話した内容は、選んだフォルダのExcelに書き込まれます。";
+  if (logged) browse(folder() || "");
+  $("setup").scrollIntoView({ behavior: "smooth" });
+}
+async function browse(p) {
+  browsing = p; $("curPath").textContent = "いま見ている場所：" + (p || "Dropboxのいちばん上");
+  const box = $("folders"); box.textContent = "読み込み中…";
+  try {
+    const res = await rpc("files/list_folder", { path: p, recursive: false, include_mounted_folders: true });
+    box.textContent = "";
+    const fs = res.entries.filter(e => e[".tag"] === "folder").sort((a, b) => a.name.localeCompare(b.name, "ja"));
+    if (!fs.length) box.textContent = "この中にフォルダはありません。";
+    for (const f of fs) { const b = document.createElement("button"); b.textContent = "📁 " + f.name; b.onclick = () => browse(f.path_display); box.appendChild(b) }
+  } catch (e) { box.textContent = ""; handleErr(e, "フォルダを読み込めませんでした。") }
+}
+$("pickBtn").onclick = () => { if (!browsing) { msg("Dropboxのいちばん上ではなく、フォルダを選んでください。", "err"); return } LS.set("folder", browsing); $("setup").hidden = true; msg("保存先を「" + browsing + "」にしました。", "ok"); refresh() };
+$("upBtn").onclick = () => browse(browsing.split("/").slice(0, -1).join("/"));
+$("connectBtn").onclick = login;
+$("logoutBtn").onclick = () => { ["refresh", "access", "exp", "folder"].forEach(k => LS.set(k, null)); $("setup").hidden = true; $("recent").hidden = true; showSetup() };
+$("closeSetup").onclick = () => { $("setup").hidden = true };
+$("gearBtn").onclick = showSetup;
+
+/* ---------- 音声 ---------- */
+const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
+let rec = null, listening = false, base = "";
+function setL(on) { listening = on; $("micBtn").classList.toggle("on", on); $("micBtn").setAttribute("aria-label", on ? "話し終わる" : "話しはじめる"); $("state").textContent = on ? "聞いています… 終わったらもう一度押す" : "ボタンを押して話してください" }
+if (SR) {
+  rec = new SR(); rec.lang = "ja-JP"; rec.continuous = true; rec.interimResults = true;
+  rec.onresult = ev => { let fin = "", tmp = ""; for (let i = ev.resultIndex; i < ev.results.length; i++) { const t = ev.results[i][0].transcript; if (ev.results[i].isFinal) fin += t + "。"; else tmp += t } if (fin) base += fin; $("said").value = base + tmp };
+  rec.onend = () => { if (listening) { try { rec.start() } catch (e) { setL(false) } } };
+  rec.onerror = e => { if (e.error === "not-allowed" || e.error === "service-not-allowed") { setL(false); rec = null; $("hint").textContent = "マイクが使えません。下の欄をタップして、キーボードのマイクで話してください。" } };
+} else {
+  $("hint").textContent = "この画面では録音ボタンが使えません。下の欄をタップし、キーボードのマイクで話して「読み取る」を押してください。";
+}
+$("micBtn").onclick = () => {
+  if (!rec) { $("said").focus(); return }
+  if (!listening) { base = $("said").value.trim(); if (base && !/[。\n]$/.test(base)) base += "。"; setL(true); try { rec.start() } catch (e) {} msg("") }
+  else { setL(false); try { rec.stop() } catch (e) {} setTimeout(() => { if ($("said").value.trim()) readText() }, 600) }
+};
+
+/* ---------- 読み取り → 確認 ---------- */
+function readText() {
+  const items = CashParse.parse($("said").value, new Date());
+  opening = null; draft = [];
+  for (const it of items) { if (it.kind === "opening") opening = it; else draft.push(it) }
+  if (!draft.length && !opening) { msg("金額が見つかりませんでした。「〇〇円」と金額を入れて話してください。", "err"); return }
+  showDraft(); msg("");
+}
+$("readBtn").onclick = readText;
+$("clearBtn").onclick = () => { $("said").value = ""; msg("") };
+
+function showDraft() {
+  $("confirm").hidden = false;
+  const ob = $("openBox"); ob.textContent = "";
+  if (opening) { const d = document.createElement("div"); d.className = "open"; d.textContent = `${Number(opening.date.slice(5, 7))}月の記録がまだなければ、月はじめの手元現金を ${yen(opening.amount)}円 にします（記録があるときは変えません）`; ob.appendChild(d) }
+  const box = $("items"); box.textContent = "";
+  draft.forEach((d, i) => {
+    const el = document.createElement("div"); el.className = "it";
+    const date = document.createElement("input"); date.type = "date"; date.value = d.date; date.onchange = () => d.date = date.value;
+    const seg = document.createElement("div"); seg.className = "seg";
+    for (const [k, label] of [["in", "入金"], ["out", "出金"]]) { const b = document.createElement("button"); b.textContent = label; if (d.dir === k) b.className = k; b.onclick = () => { d.dir = k; showDraft() }; seg.appendChild(b) }
+    const amt = document.createElement("input"); amt.type = "number"; amt.inputMode = "numeric"; amt.value = d.amount; amt.onchange = () => d.amount = Math.round(Number(amt.value) || 0);
+    const x = document.createElement("button"); x.className = "x"; x.textContent = "この行を外す"; x.onclick = () => { draft.splice(i, 1); showDraft() };
+    const memo = document.createElement("input"); memo.className = "memo"; memo.value = d.memo; memo.onchange = () => d.memo = memo.value;
+    el.append(date, seg, amt, x, memo);
+    if (!d.dir) { const n = document.createElement("div"); n.className = "need"; n.textContent = "入金か出金かを選んでください"; el.appendChild(n) }
+    box.appendChild(el);
+  });
+}
+$("cancelBtn").onclick = () => { draft = []; opening = null; $("confirm").hidden = true };
+$("saveBtn").onclick = async () => {
+  if (!LS.get("refresh") || !folder()) { showSetup(); msg("先にDropboxと保存フォルダを設定してください。", "err"); return }
+  if (draft.some(d => !d.dir)) { msg("入金か出金かが決まっていない行があります。", "err"); return }
+  $("saveBtn").disabled = true; msg("Excelに書き込んでいます…");
+  try {
+    const byMonth = {};
+    for (const d of draft) if (d.amount) (byMonth[d.date.slice(0, 7)] ||= []).push({ date: d.date, memo: d.memo, in: d.dir === "in" ? d.amount : 0, out: d.dir === "out" ? d.amount : 0 });
+    const openYm = opening ? opening.date.slice(0, 7) : null;
+    if (openYm && !byMonth[openYm]) byMonth[openYm] = [];
+    for (const ym of Object.keys(byMonth).sort()) await writeMonth(ym, byMonth[ym], ym === openYm ? opening.amount : null);
+    const n = draft.length; draft = []; opening = null; $("confirm").hidden = true; $("said").value = "";
+    msg(n + "件をExcelに書き込みました。", "ok"); refresh();
+  } catch (e) {
+    handleErr(e, e && e.code === "conflict" ? "ほかの人が同時にExcelを更新しました。もう一度押してください。" : "書き込めませんでした。");
+  } finally { $("saveBtn").disabled = false }
+};
+
+/* ---------- 起動 ---------- */
+(async () => {
+  const q = new URLSearchParams(location.search);
+  if (q.get("code")) {
+    history.replaceState(null, "", location.pathname);
+    try { await finishLogin(q.get("code")); msg("Dropboxにつながりました。保存するフォルダを選んでください。", "ok"); showSetup(); return }
+    catch (e) { msg("Dropboxにつなげませんでした。もう一度お試しください。", "err") }
+  }
+  if (q.get("error")) { history.replaceState(null, "", location.pathname); msg("Dropboxへの接続がキャンセルされました。", "err") }
+  if (!LS.get("refresh") || !folder()) showSetup(); else refresh();
+})();
+}
+</script>
+</body>
+</html>
