@@ -154,7 +154,7 @@ function msg(t, cls) { const m = $("msg"); m.textContent = t || ""; m.className 
 /* ---------- Dropbox（PKCE。App secretは使わない） ---------- */
 const b64url = buf => btoa(String.fromCharCode(...new Uint8Array(buf))).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
 async function login() {
-  if (!CFG.dropboxAppKey) { msg("Dropboxの連携キーがまだ設定されていません。事務所にお問い合わせください。", "err"); return; }
+  if (!CFG.dropboxAppKey) { msg("Dropboxの連携キーがまだ設定されていません。アプリを教えてくれた人にお問い合わせください。", "err"); return; }
   const v = b64url(crypto.getRandomValues(new Uint8Array(48)));
   const ch = b64url(await crypto.subtle.digest("SHA-256", new TextEncoder().encode(v)));
   LS.set("verifier", v);
@@ -272,7 +272,7 @@ function showSetup() {
   const logged = !!LS.get("refresh");
   $("connectRow").hidden = logged; $("logoutRow").hidden = !logged; $("folderBox").hidden = !logged;
   $("setupTitle").textContent = logged ? "保存するフォルダ" : "はじめに";
-  $("setupText").textContent = logged ? "現金出納帳のExcelを置くフォルダ（事務所との共有フォルダ）を選んでください。今の設定：" + (folder() || "未設定") : "最初に一度だけ、Dropboxにつないでください。話した内容は、選んだフォルダのExcelに書き込まれます。";
+  $("setupText").textContent = logged ? "現金出納帳のExcelを置くフォルダを選んでください（事務所と共有しているフォルダがあれば、そのフォルダ）。今の設定：" + (folder() || "未設定") : "最初に一度だけ、Dropboxにつないでください。話した内容は、選んだフォルダのExcelに書き込まれます。";
   if (logged) browse(folder() || "");
   $("setup").scrollIntoView({ behavior: "smooth" });
 }
