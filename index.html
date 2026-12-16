@@ -55,6 +55,7 @@ textarea{width:100%;min-height:110px;margin-top:12px;padding:12px;border:1px sol
 .seg button.out{background:var(--red);color:#fff;font-weight:700}
 .x{border:0;background:none;color:var(--mute);font-size:14px;cursor:pointer;min-height:42px}
 .need{grid-column:1/-1;color:var(--red);font-size:13px}
+.note{grid-column:1/-1;color:var(--green);font-size:13px}
 .open{background:var(--soft);border-radius:10px;padding:10px;font-size:15px;margin-bottom:6px}
 table{width:100%;border-collapse:collapse;font-size:14px;margin-top:6px}
 th{background:var(--soft);color:var(--ink);text-align:left;padding:6px;font-weight:700}
@@ -83,7 +84,7 @@ td{border-bottom:1px solid var(--line);padding:6px;vertical-align:top}
     <b>話すときは、この4つを入れてください</b>
     <ol><li>日付（今日のことなら言わなくて大丈夫）</li><li>入ったお金か、出たお金か</li><li>金額</li><li>どこで何を買ったか／誰からお金が入ったか</li></ol>
     <div class="ex">例：「12月14日、ハローデイで野菜を1万2380円買った」<br>「田中様から工事代金を5万円受け取った」<br>「ランチの売上が4万2800円入った」<br>まとめて：「ランチの売上が4万2800円入った。ダイソーでラップを880円買った。駐車場代500円払った」</div>
-    <div class="small">何件かまとめて続けて話しても大丈夫です。1件ごとに少し間をあけると、読み取りやすくなります。</div>
+    <div class="small">何件かまとめて続けて話しても大丈夫です。1件ごとに少し間をあけると、読み取りやすくなります。言い間違えたら「今のは間違いで、12月13日じゃなくて11月16日」のように言い直せます。</div>
   </div>
   <p class="hint" id="hint"></p>
   <textarea id="said" placeholder="話した内容がここに出ます。手で直しても大丈夫です。"></textarea>
@@ -380,7 +381,7 @@ function showDraft() {
   const box = $("items"); box.textContent = "";
   draft.forEach((d, i) => {
     const el = document.createElement("div"); el.className = "it";
-    const date = document.createElement("input"); date.type = "date"; date.value = d.date; date.onchange = () => d.date = date.value;
+    const date = document.createElement("input"); date.type = "date"; date.value = d.date; date.onchange = () => { d.date = date.value; d.warn = ""; showDraft() };
     const seg = document.createElement("div"); seg.className = "seg";
     for (const [k, label] of [["in", "入金"], ["out", "出金"]]) { const b = document.createElement("button"); b.textContent = label; if (d.dir === k) b.className = k; b.onclick = () => { d.dir = k; showDraft() }; seg.appendChild(b) }
     const amt = document.createElement("input"); amt.type = "number"; amt.inputMode = "numeric"; amt.value = d.amount; amt.onchange = () => d.amount = Math.round(Number(amt.value) || 0);
@@ -388,6 +389,8 @@ function showDraft() {
     const memo = document.createElement("input"); memo.className = "memo"; memo.value = d.memo; memo.onchange = () => d.memo = memo.value;
     el.append(date, seg, amt, x, memo);
     if (!d.dir) { const n = document.createElement("div"); n.className = "need"; n.textContent = "入金か出金かを選んでください"; el.appendChild(n) }
+    if (d.warn) { const n = document.createElement("div"); n.className = "need"; n.textContent = d.warn; el.appendChild(n) }
+    if (d.note) { const n = document.createElement("div"); n.className = "note"; n.textContent = d.note; el.appendChild(n) }
     box.appendChild(el);
   });
 }

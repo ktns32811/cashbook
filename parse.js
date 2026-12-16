@@ -48,7 +48,7 @@
 
   const OPENING = /(スタート|から始|はじめ|始まり|繰越|繰り越し|手元に.*ある|手元が|レジに.*ある|釣り?銭)/;
   const IN = /(売上|売り上げ|入った|入金|もらった|貰った|受け取|受取|回収|引き出|下ろした|おろした|入って|頂いた|いただいた|収入)/;
-  const OUT = /(買|購入|払|仕入|預け|預入|代|料金|渡した|出金|使った|支出|送料|手数料)/;
+  const OUT = /(買|購入|払|仕入|預け|預入|代|料金|渡した|出金|使っ|使い|使う|支出|送料|手数料|交際費|経費)/;
 
   function direction(t) {
     if (/(預け|預入)/.test(t)) return "out";
@@ -70,7 +70,7 @@
     const d = new Date(today.getFullYear(), today.getMonth(), today.getDate());
     if (/一昨日|おととい/.test(t)) { d.setDate(d.getDate() - 2); return ymd(d); }
     if (/昨日|きのう/.test(t)) { d.setDate(d.getDate() - 1); return ymd(d); }
-    const m = t.match(/(\d{1,2}|[一二三四五六七八九十]{1,3})\s*月\s*(\d{1,2}|[一二三四五六七八九十]{1,3})\s*日/);
+    const m = t.match(/(\d{1,2}|[一二三四五六七八九十]{1,3})\s*月\s*の?\s*(\d{1,2}|[一二三四五六七八九十]{1,3})\s*日/);
     if (m) {
       const mo = jpNumber(m[1]), da = jpNumber(m[2]);
       if (mo >= 1 && mo <= 12 && da >= 1 && da <= 31) {
@@ -85,11 +85,18 @@
     return null;
   }
 
+  const FILLER = /^(えー|ええと|えっと|あの|それと|あと|それから|そして|次に|で、|でー|今日は|今日|そうだな|そうですね)[、,\s]*/;
   function cleanMemo(t) {
-    return t.replace(/^\s*((\d{1,2}|[一二三四五六七八九十]{1,3})\s*月\s*)?(\d{1,2}|[一二三四五六七八九十]{1,3})\s*日(?!本)[、,\s]*/, "")
-      .replace(/^(一昨日|おととい|昨日|きのう)(は|に)?[、,\s]*/, "")
-      .replace(/^(えー|ええと|えっと|あの|それと|あと|それから|で、|でー|今日は|今日)\s*/g, "")
-      .replace(/(です|でした|ました|ます)$/g, "").replace(/\s+/g, " ").trim().slice(0, 80);
+    let m = t.trim(), prev;
+    do {
+      prev = m;
+      m = m.replace(/^((\d{1,2}|[一二三四五六七八九十]{1,3})\s*月\s*の?\s*)?(\d{1,2}|[一二三四五六七八九十]{1,3})\s*日(?!本)(に|は|の)?[、,\s]*/, "")
+        .replace(/^(\d{1,2}|[一二三四五六七八九十]{1,3})\s*月\s*の?[、,\s]*/, "")
+        .replace(/^(一昨日|おととい|昨日|きのう)(は|に)?[、,\s]*/, "")
+        .replace(FILLER, "").trim();
+    } while (m !== prev);
+    m = m.replace(/[\s、,]*(そして|次に|それから)?[\s、,]*$/, "").replace(/\s+/g, " ").trim();
+    return m.slice(0, 80);
   }
 
   // 文章 → 明細の配列
@@ -107,11 +114,32 @@
       }
       if (buf.trim()) pieces.push(buf);
     }
-    let carryDate = null;
+    let carryDate = null, corr = null;
     const items = [];
+    const CORR = /(今のは|いまのは)?\s*(間違い|まちがい|間違え|訂正)|じゃなくて|ではなくて|じゃなく/;
+    function finishCorrection() {
+      if (corr === null) return;
+      const last = items[items.length - 1];
+      const parts = corr.split(/じゃなくて|ではなくて|じゃなく/);
+      const after = parts.length > 1 ? parts[parts.length - 1] : corr;
+      if (last) {
+        const nd = dateOf(after, today), na = findAmount(after);
+        const what = [];
+        if (nd) { last.date = nd; carryDate = nd; what.push("日付"); }
+        if (na) { last.amount = na.v; what.push("金額"); }
+        if (what.length) last.note = "言い直しに合わせて" + what.join("と") + "を直しました";
+      }
+      corr = null;
+    }
     for (const raw of pieces) {
-      const t = raw.trim();
+      let t = raw.trim();
       if (!t) continue;
+      if (corr !== null) {
+        if (findAmount(t) && !CORR.test(t) && !/^(そう|いや|あ|えっと)/.test(t)) finishCorrection();
+        else { corr += " " + t; continue; }
+      }
+      const cm = t.search(CORR);
+      if (cm >= 0) { corr = t.slice(cm); t = t.slice(0, cm).trim(); if (!t) continue; }
       const dt = dateOf(t, today);
       if (dt) carryDate = dt;
       const amt = findAmount(t);
@@ -123,6 +151,14 @@
       }
       const dir = direction(t);
       items.push({ kind: "entry", date, memo: cleanMemo(t), dir, amount: amt.v });
+    }
+    finishCorrection();
+    // 今日から大きく離れた日付は、聞き間違いかもしれないので確認を促す
+    const t0 = new Date(today.getFullYear(), today.getMonth(), today.getDate()).getTime();
+    for (const it of items) {
+      const [y, m, d] = it.date.split("-").map(Number);
+      const diff = (new Date(y, m - 1, d).getTime() - t0) / 864e5;
+      if (diff > 1 || diff < -62) it.warn = "日付が今日から離れています。聞き間違いでないか確かめてください";
     }
     return items;
   }
