@@ -63,6 +63,18 @@
     return "";
   }
 
+  // 音声の文字起こしで起きやすい、お金の言葉の聞き間違いを直す
+  const FIX = [
+    [/出勤(?=しま|した|する|です|として|[。、,\s]|$)/g, "出金"], [/(円\s*|として|で)出勤/g, "$1出金"], [/出筋/g, "出金"],
+    [/入勤|乳金|入筋/g, "入金"],
+    [/支入れ|紙入れ(?=て|た|し)/g, "仕入れ"],
+    [/釣り線|釣線/g, "釣り銭"],
+    [/預け居れ|預け要れ/g, "預け入れ"],
+    [/交際日(?=で|を|に|と|、|\s|$)/g, "交際費"],
+    [/収入院4|収入因子/g, "収入印紙"]
+  ];
+  function fixWords(t) { for (const [re, to] of FIX) t = t.replace(re, to); return t; }
+
   function pad(n) { return String(n).padStart(2, "0"); }
   function ymd(d) { return d.getFullYear() + "-" + pad(d.getMonth() + 1) + "-" + pad(d.getDate()); }
 
@@ -102,7 +114,7 @@
   // 文章 → 明細の配列
   function parse(text, today) {
     today = today || new Date();
-    const src = toHalf(String(text || ""));
+    const src = fixWords(toHalf(String(text || "")));
     // 文・改行で区切り、さらに「、」の前後が両方金額を持つなら分ける
     const pieces = [];
     for (const sent of src.split(/[。\n！!？?]+/)) {
@@ -163,6 +175,6 @@
     return items;
   }
 
-  const api = { parse, jpNumber, findAmount, direction, ymd };
+  const api = { parse, jpNumber, findAmount, direction, ymd, fixWords };
   if (typeof module !== "undefined" && module.exports) module.exports = api; else root.CashParse = api;
 })(this);
