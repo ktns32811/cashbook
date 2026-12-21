@@ -347,20 +347,36 @@ $("editDel").onclick = async () => {
 
 /* ---------- 音声 ---------- */
 const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
-let rec = null, listening = false, base = "";
+let rec = null, listening = false, base = "", micDenied = false;
 function setL(on) { listening = on; $("micBtn").classList.toggle("on", on); $("micBtn").setAttribute("aria-label", on ? "話し終わる" : "話しはじめる"); $("state").textContent = on ? "聞いています… 終わったらもう一度押す" : "ボタンを押して話してください" }
-if (SR) {
-  rec = new SR(); rec.lang = "ja-JP"; rec.continuous = true; rec.interimResults = true;
-  rec.onresult = ev => { let fin = "", tmp = ""; for (let i = ev.resultIndex; i < ev.results.length; i++) { const t = ev.results[i][0].transcript; if (ev.results[i].isFinal) fin += t + "。"; else tmp += t } if (fin) base += fin; $("said").value = base + tmp };
-  rec.onend = () => { if (listening) { try { rec.start() } catch (e) { setL(false) } } };
-  rec.onerror = e => { if (e.error === "not-allowed" || e.error === "service-not-allowed") { setL(false); rec = null; $("hint").textContent = "マイクが使えません。下の欄をタップして、キーボードのマイクで話してください。" } };
-} else {
-  $("hint").textContent = "この画面では録音ボタンが使えません。下の欄をタップし、キーボードのマイクで話して「読み取る」を押してください。";
+function makeRec() {
+  if (!SR) return null;
+  const r = new SR(); r.lang = "ja-JP"; r.continuous = true; r.interimResults = true;
+  r.onresult = ev => { let fin = "", tmp = ""; for (let i = ev.resultIndex; i < ev.results.length; i++) { const t = ev.results[i][0].transcript; if (ev.results[i].isFinal) fin += t + "。"; else tmp += t } if (fin) base += fin; $("said").value = base + tmp };
+  r.onend = () => { if (listening) { try { r.start() } catch (e) { setL(false) } } };
+  r.onerror = e => {
+    if (e.error === "not-allowed" || e.error === "service-not-allowed") {
+      setL(false); micDenied = true;
+      msg("このスマホでは録音が許可されていないか、使えない状態です。下の欄をタップして、キーボードのマイクで話してください。", "err");
+    } else if (e.error === "no-speech") { /* 無音は続行 */ }
+    else if (e.error === "network") { setL(false); msg("音声の読み取りに通信が必要です。電波のよい場所でもう一度押してください。", "err") }
+    else if (e.error !== "aborted") { setL(false); msg("録音が止まりました（" + e.error + "）。もう一度押してください。", "err") }
+  };
+  return r;
 }
+if (!SR) $("hint").textContent = "この画面では録音ボタンが使えません。下の欄をタップし、キーボードのマイクで話して「読み取る」を押してください。";
 $("micBtn").onclick = () => {
-  if (!rec) { $("said").focus(); return }
-  if (!listening) { base = $("said").value.trim(); if (base && !/[。\n]$/.test(base)) base += "。"; setL(true); try { rec.start() } catch (e) {} msg("") }
-  else { setL(false); try { rec.stop() } catch (e) {} setTimeout(() => { if ($("said").value.trim()) readText() }, 600) }
+  if (!SR) { $("said").focus(); msg("この画面では録音ボタンが使えません。下の欄をタップして、キーボードのマイクで話してください。", "err"); return }
+  if (!listening) {
+    base = $("said").value.trim(); if (base && !/[。\n]$/.test(base)) base += "。";
+    try { if (rec) rec.abort() } catch (e) {}
+    rec = makeRec(); micDenied = false;
+    setL(true); msg("");
+    try { rec.start() } catch (e) { setL(false); msg("録音を始められませんでした。少し待ってからもう一度押してください。", "err") }
+  } else {
+    setL(false); try { rec.stop() } catch (e) {}
+    setTimeout(() => { if ($("said").value.trim()) readText() }, 600);
+  }
 };
 
 /* ---------- 読み取り → 確認 ---------- */
